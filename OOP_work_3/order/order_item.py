@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from product.product import Product
+from payment.money import round_money
 
 
 class OrderItem:
@@ -69,7 +70,7 @@ class OrderItem:
 
     @property
     def total_price(self) -> Decimal:
-        return self._unit_price * self._quantity
+        return round_money(self._unit_price * self._quantity)
 
     @property
     def total_weight(self) -> float:

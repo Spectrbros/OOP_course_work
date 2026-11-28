@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 class Delivery(ABC):
     def __lshift__(self, order: Order):
         order.set_delivery(self)
-        Logger().log(LoggingSource.DELIVERY,f"Delivery «{self.name}» assigned to order #{order.id}")
+        Logger().log(LoggingSource.DELIVERY, f"Delivery \"{self.name}\" assigned to order #{order.id}")
         return order
 
     @property

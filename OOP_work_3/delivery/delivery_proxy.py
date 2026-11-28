@@ -40,24 +40,24 @@ class DeliveryProxy(Delivery):
     @property
     def name(self) -> str:
         if self._chosen_delivery is None:
-            return "Прокси (недоступна)"
-        return f"Прокси ({self._chosen_delivery.name})"
+            return "Proxy (unavailable)"
+        return f"Proxy ({self._chosen_delivery.name})"
 
     def get_cost(self, order: Order) -> Decimal:
         self.choose_delivery(order)
         chosen_delivery = self._chosen_delivery
         if chosen_delivery is None:
-            self._logger.log(LoggingSource.DELIVERY,"There are no available delivery methods for order #{order.id}")
+            self._logger.log(LoggingSource.DELIVERY, f"There are no available delivery methods for order #{order.id}")
             raise ValueError(f"Delivery for order #{order.id} is unavailable")
         if chosen_delivery is not self._real_delivery:
-            self._logger.log(LoggingSource.DELIVERY,f"Delivery method «{self._real_delivery.name}» is not available, chosen «{chosen_delivery.name}»")
+            self._logger.log(LoggingSource.DELIVERY, f"Delivery method \"{self._real_delivery.name}\" is not available, chosen \"{chosen_delivery.name}\"")
         key = (order.id, order.region, order.total_weight, chosen_delivery.name)
         if key in self._cost_cache:
             self._logger.log(LoggingSource.DELIVERY,f"Cost from cache: {self._cost_cache[key]:.2f} RUB")
             return self._cost_cache[key]
         cost = chosen_delivery.get_cost(order)
         self._cost_cache[key] = cost
-        self._logger.log(LoggingSource.DELIVERY,f"Cost calculation for «{chosen_delivery.name}»: {cost:.2f} RUB")
+        self._logger.log(LoggingSource.DELIVERY, f"Cost calculation for \"{chosen_delivery.name}\": {cost:.2f} RUB")
         return cost
 
     def get_estimated_time(self, order: Order | None) -> str:
@@ -68,7 +68,7 @@ class DeliveryProxy(Delivery):
         if chosen_delivery is None:
             raise ValueError(f"Delivery for order #{order.id} is unavailable")
         estimated_time = chosen_delivery.get_estimated_time(order)
-        self._logger.log(LoggingSource.DELIVERY,f"Estimated time «{chosen_delivery.name}»: {estimated_time}")
+        self._logger.log(LoggingSource.DELIVERY, f"Estimated time \"{chosen_delivery.name}\": {estimated_time}")
         return estimated_time
 
     def is_available(self, order: Order) -> bool:

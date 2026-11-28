@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 import copy
 
 from .product_type import ProductType
 from .product_category import ProductCategory
 from .shared_data import SharedData, Weight
+from payment.money import round_money
 
 if TYPE_CHECKING:
     from warehouse.warehouse import Warehouse
@@ -14,8 +15,8 @@ if TYPE_CHECKING:
 
 class Quantity:
     def __init__(self, value: int) -> None:
-        if value <= 0:
-            raise ValueError("Quantity can't be negative or equal to zero")
+        if value < 0:
+            raise ValueError("Quantity can't be negative")
         self._value = value
 
     @property
@@ -31,9 +32,13 @@ class Quantity:
 
 class Price:
     def __init__(self, value: str) -> None:
-        if Decimal(value) < 0:
+        try:
+            price = round_money(value)
+        except (InvalidOperation, TypeError):
+            raise ValueError("Price must be a decimal number")
+        if price < 0:
             raise ValueError("Price can't be negative")
-        self._value = Decimal(value)
+        self._value = price
 
     @property
     def value(self) -> Decimal:
@@ -41,11 +46,11 @@ class Price:
 
 
 class Product:
-    _next_id = 0
+    _next_id = 1
 
     def __init__(self, name: str,  category: ProductCategory, product_type: ProductType, weight: float, quantity: int, price: str) -> None:
-        Product._next_id += 1
         self._id = Product._next_id
+        Product._next_id += 1
         self._name = name
         self._category = category
         self._type, self._weight = SharedData.get_data(product_type, Weight(weight))
@@ -68,6 +73,10 @@ class Product:
 
     def clone(self) -> "Product":
         return copy.deepcopy(self)
+
+    @classmethod
+    def reset_counter(cls):
+        cls._next_id = 1
 
     @property
     def id(self) -> int:
@@ -99,7 +108,7 @@ class Product:
 
     @property
     def total_price(self) -> Decimal:
-        return self._price.value * self._quantity.value
+        return round_money(self._price.value * self._quantity.value)
 
     def change_quantity(self, delta: int) -> None:
         self._quantity.change(delta)

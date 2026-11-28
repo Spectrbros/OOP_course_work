@@ -1,4 +1,4 @@
-from abc import ABC, abstractmethod
+from abc import ABC
 
 
 class Handler(ABC):
@@ -9,6 +9,13 @@ class Handler(ABC):
         self._next = handler
         return handler
 
-    @abstractmethod
-    def handle(self, cmd):
-        ...
+    def handle(self, tokens):
+        command = self.process(tokens)
+        if command is not None:
+            return command
+        if self._next is not None:
+            return self._next.handle(tokens)
+        return None
+
+    def process(self, tokens):
+        return None
