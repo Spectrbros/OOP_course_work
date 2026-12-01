@@ -5,6 +5,7 @@
 1. [Работа 1 — Введение в ООП: классы, наследование, контейнеры](#work-1)
 2. [Работа 2 — Интерфейсы классов, взаимодействие классов, перегрузка операций](#work-2)
 3. [Работа 3 — Логическое разделение классов](#work-3)
+4. [Работа 4 — Полиморфизм](#work-4)
 
 ---
 
@@ -509,3 +510,134 @@ help
 **Модули:** `shop/`, `command/`, `handler/`, `warehouse/`, `payment/`, `order/`,
 `manager/`, `product/`, `delivery/`, `discount/`, `observer/`, `customer/`,
 `logging_service/`, `scenarios.py`, `main.py`.
+
+---
+
+<a id="work-4"></a>
+## Работа 4 — Полиморфизм
+
+**Система:** подсистема логирования для магазина из работ №1–3.
+
+- `LogEvent` — одно событие лога: время, уровень (`INFO`, `WARNING`, `ERROR`, `ALERT`),
+  источник (`USER`, `ORDER`, `PRICE`, `WAREHOUSE`, `ERROR`, `DELIVERY`, `DISCOUNT`) и сообщение.
+- `ILogFormatter` и три форматтера — паттерн **Адаптер**:
+  - `TextFormatter` — `[время] [уровень] [источник] сообщение`;
+  - `JsonFormatter` — JSON-объект с полями `timestamp`, `level`, `source`, `message`;
+  - `CsvFormatter` — строка `время;уровень;источник;сообщение` с заменой `;` и переводов строк.
+- `ILogger` и три логгера — места вывода:
+  - `ConsoleLogger` — консоль;
+  - `FileLogger` — файл;
+  - `NullLogger` — логирование отключено.
+- `FileLogger` открывает файл в UTF-8, пишет с `flush`, закрывается через `close()`.
+  Поддерживает контекстный менеджер `with`; в сценарии №4 используется `with FileLogger(...)`.
+- `LoggingProxy` — паттерн **Прокси**: хранит текущий логгер и форматтер и меняет их на лету.
+  При смене логгера старый закрывается. Событие форматируется один раз, поэтому вложенные
+  прокси не создают дубли записей.
+- `ErrorHandler` пишет ошибки с уровнем `ERROR` и источником `ERROR`.
+- Логирование встроено в:
+  - `ShopFacade` — команды пользователя, ошибки и остатки склада;
+  - `OrderManager` — создание, оплату, отгрузку, доставку и отмену заказа;
+  - `Warehouse` — приём, списание, перемещение, изменение количества и изменение цены;
+  - `Order` — логгер для доставки и скидок;
+  - `Delivery` / `DeliveryProxy` — сообщения доставки;
+  - скидки — сообщения о применении скидок.
+- Изменение цены пишется в виде:
+  `price change: Laptop: 999.99 -> 850.00 (user: admin)`.
+- `__str__` у `Product`, `Order`, `Warehouse` используется в логах.
+- JSON-лог читается отдельной функцией `read_json_log`; десериализация не выполняется
+  оператором ввода.
+- Команды управления логированием обрабатываются цепочкой обязанностей:
+  `set_logger console|file|null` и `set_format text|json|csv`.
+  `show settings` показывает текущий логгер и формат.
+- Старый `Logger` заменён новой подсистемой. `DeliveryProxy`, команды, склад, заказы,
+  оплата, доставка и скидки из работ №1–3 сохранены.
+- Меню: 1 — сценарии работ №1–3, 2 — сценарии работы №4, 3 — интерактивный режим.
+- 4 демонстрационных сценария: консоль + текст, файл + JSON, ошибка + `NullLogger`,
+  переключение CSV → текст на лету.
+
+### UML-диаграмма классов
+
+```mermaid
+classDiagram
+    class LogEvent {
+        +timestamp
+        +level
+        +source
+        +message
+        +get_current_timestamp()$
+        +now(level, source, message)$
+    }
+    class ILogFormatter {
+        <<interface>>
+        +format(event)
+    }
+    class TextFormatter
+    class JsonFormatter
+    class CsvFormatter
+    class ILogger {
+        <<interface>>
+        +formatter
+        +set_formatter(formatter)
+        +format_data(data)
+        +log(data)
+        +close()
+    }
+    class ConsoleLogger
+    class FileLogger {
+        +filename
+        +file
+        +close()
+        +__enter__()
+        +__exit__(...)
+    }
+    class NullLogger
+    class LoggingProxy {
+        +current_logger
+        +log(data)
+        +set_logger(logger, filename)
+        +set_formatter(formatter)
+        +close()
+    }
+    class ErrorHandler {
+        +report(error, source)
+    }
+    class ShopFacade
+    class OrderManager
+    class Warehouse
+    class Order
+
+    ILogFormatter <|.. TextFormatter
+    ILogFormatter <|.. JsonFormatter
+    ILogFormatter <|.. CsvFormatter
+    ILogger <|-- ConsoleLogger
+    ILogger <|-- FileLogger
+    ILogger <|-- NullLogger
+    ILogger <|-- LoggingProxy
+    LoggingProxy --> ILogger : current logger
+    LoggingProxy --> ILogFormatter : formatter
+    LogEvent --> ILogFormatter : formatted by
+    ErrorHandler --> ILogger
+    ShopFacade --> LoggingProxy
+    OrderManager --> LoggingProxy
+    Warehouse --> LoggingProxy
+    Order --> ILogger : delivery and discounts
+```
+
+### Команды
+
+```text
+set_logger console
+set_logger file logs.json
+set_logger null
+set_format text
+set_format json
+set_format csv
+show settings
+```
+
+Если для `set_logger file` не указать имя файла, используется `shop.log`.
+Остальные команды магазина из работы №3 не изменились. Для просмотра склада
+используется `show products main`; эта команда также пишет остатки в лог.
+
+**Модули:** `logging_service/`, `shop/`, `manager/`, `warehouse/`, `order/`,
+`delivery/`, `discount/`, `command/`, `handler/`, `product/`, `scenarios.py`, `main.py`.
